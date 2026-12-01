@@ -16,6 +16,10 @@ import platform
 import time
 from dataclasses import dataclass
 from threading import Lock, Event
+import array
+import collections
+import threading
+import traceback
 import hashlib
 
 # ------------------------------------------------------------------ #
@@ -609,57 +613,131 @@ def crc32c(data: bytes) -> int:
 # ------------------------------------------------------------------ #
 # Helper: convert C acq struct → Python dict                           #
 # ------------------------------------------------------------------ #
-def _acq_to_dict(c_data: PxxxxAcqData, fmt: str = ACQ_FORMAT_LIST) -> dict:
+_ACQ_FLOAT_CHANNELS = ("t", "i", "isnk", "a0", "d0", "d1")
+
+
+def _acq_snapshot(c_data: PxxxxAcqData) -> dict:
+    """Copy the first n_samples of every channel out of the C struct as raw
+    bytes: one memcpy per channel, ~1 ms at 250 000 samples. This is the only
+    part of a capture's delivery that runs on the DLL's serial reader thread
+    (see _AcqDelivery); the per-element conversion is left to _snap_to_dict.
+
+    bytearray, not bytes, so numpy can wrap it writable without a second copy.
+    The C buffer is reused once the callback returns, so it must be copied here.
+    """
     n = c_data.n_samples
 
+    def raw(field, width):
+        return bytearray(memoryview(field).cast("B")[:n * width])
+
+    ch = {k: raw(getattr(c_data, k), 4) for k in _ACQ_FLOAT_CHANNELS}
+    # Optional extra current streams: include only when the device actually
+    # streamed them (has_i2/has_i3), so clients can distinguish "no i2" from
+    # "i2 == 0". Absent -> key omitted entirely.
+    if c_data.has_i2:
+        ch["i2"] = raw(c_data.i2, 4)
+    if c_data.has_i3:
+        ch["i3"] = raw(c_data.i3, 4)
+    return {"ch": ch, "d0s": raw(c_data.d0s, 1)}
+
+
+def _snap_to_dict(snap: dict, fmt: str = ACQ_FORMAT_LIST) -> dict:
+    """The callback's dict, from an _acq_snapshot. Float channels are float32
+    numpy arrays (ACQ_FORMAT_NUMPY) or lists of Python floats (ACQ_FORMAT_LIST);
+    d0s is a list of single-character strings either way, matching the P1150
+    contract."""
     if fmt == ACQ_FORMAT_NUMPY:
         import numpy as np  # deferred: only numpy clients pay the dependency
-
-        def arr(field):
-            # Copy the first n samples straight out of the C buffer at C speed.
-            # IMPORTANT: the channels are fixed-size ctypes arrays
-            # (c_float * PXXXX_MAX_SAMPLES). np.ctypeslib.as_array(field,
-            # shape=(n,)) IGNORES the shape arg for a fixed-size Array and
-            # returns ALL PXXXX_MAX_SAMPLES, so the length must be bounded
-            # explicitly - frombuffer(count=n) does that. copy() detaches from
-            # the C buffer, which is reused after the callback returns. float32
-            # matches the DLL's native c_float encoding (and the plot widgets).
-            return np.frombuffer(field, dtype=np.float32, count=n).copy()
-
-        out = {
-            "t":    arr(c_data.t),
-            "i":    arr(c_data.i),
-            "isnk": arr(c_data.isnk),
-            "a0":   arr(c_data.a0),
-            "d0":   arr(c_data.d0),
-            "d1":   arr(c_data.d1),
-            # d0s: list of single-character strings, matching the P1150 contract
-            "d0s":  list(np.frombuffer(c_data.d0s, dtype=np.uint8, count=n)
-                         .tobytes().decode("latin-1")),
-        }
-        # Optional extra current streams: include only when the device actually
-        # streamed them (has_i2/has_i3), so clients can distinguish "no i2" from
-        # "i2 == 0". Absent -> key omitted entirely.
-        if c_data.has_i2:
-            out["i2"] = arr(c_data.i2)
-        if c_data.has_i3:
-            out["i3"] = arr(c_data.i3)
-        return out
-
-    out = {
-        "t":    list(c_data.t[:n]),
-        "i":    list(c_data.i[:n]),
-        "isnk": list(c_data.isnk[:n]),
-        "a0":   list(c_data.a0[:n]),
-        "d0":   list(c_data.d0[:n]),
-        "d1":   list(c_data.d1[:n]),
-        "d0s":  [chr(c_data.d0s[k]) for k in range(n)],
-    }
-    if c_data.has_i2:
-        out["i2"] = list(c_data.i2[:n])
-    if c_data.has_i3:
-        out["i3"] = list(c_data.i3[:n])
+        # Wraps the snapshot's own bytearray: writable, and nothing else holds it
+        conv = lambda b: np.frombuffer(b, dtype=np.float32)
+    else:
+        conv = lambda b: array.array("f", b).tolist()
+    out = {k: conv(b) for k, b in snap["ch"].items()}
+    out["d0s"] = list(snap["d0s"].decode("latin-1"))
     return out
+
+
+def _acq_to_dict(c_data: PxxxxAcqData, fmt: str = ACQ_FORMAT_LIST) -> dict:
+    return _snap_to_dict(_acq_snapshot(c_data), fmt)
+
+
+# Captures queued for a callback that has not kept up. Past this the oldest is
+# dropped (and logged): 8 full-length captures is ~70 MB.
+_ACQ_QUEUE_MAX = 8
+
+
+class _AcqDelivery:
+    """Runs the acquisition callback on its own thread, not the DLL's reader.
+
+    The DLL calls cb_acq on the thread that reads the serial port, and that
+    thread reads nothing until the callback returns, while the device streams
+    on at 2500 frames/s. Converting a 250 000-sample capture to lists alone
+    took 112 ms (2026-11-30), which is most of the device's TX ring, before the
+    application's own callback had done anything. So the reader thread now only
+    snapshots the bytes and queues them; one worker thread, started on the
+    first capture, converts them and calls the application in order.
+
+    The callback therefore runs on the worker thread. It was never on the
+    caller's thread before either, and from here it may also issue commands,
+    which from the reader thread could never be answered.
+    """
+
+    def __init__(self, warn):
+        self._warn = warn              # str -> None, called with the GIL only
+        self._cv = threading.Condition()
+        self._q = collections.deque()
+        self._thread = None
+        self._stop = False
+        self.dropped = 0
+        self._warned_at = 0.0
+
+    def put(self, cb, fmt, snap) -> None:
+        """Queue one capture. Called on the DLL's reader thread: never blocks."""
+        drop = False
+        with self._cv:
+            if len(self._q) >= _ACQ_QUEUE_MAX:
+                self._q.popleft()
+                self.dropped += 1
+                drop = True
+            self._q.append((cb, fmt, snap))
+            self._stop = False
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._run, name="pxxxx-acq",
+                                                daemon=True)
+                self._thread.start()
+            self._cv.notify()
+        now = time.monotonic()
+        if drop and now - self._warned_at >= 1.0:
+            self._warned_at = now
+            self._warn(f"acquisition callback is not keeping up: {self.dropped} "
+                       f"capture(s) dropped so far (queue holds {_ACQ_QUEUE_MAX})")
+
+    def _run(self) -> None:
+        while True:
+            with self._cv:
+                while not self._q and not self._stop:
+                    self._cv.wait()
+                if not self._q:
+                    # Cleared under the lock, so a put() racing this exit
+                    # starts a new worker instead of queueing behind this one
+                    self._thread = None
+                    return
+                cb, fmt, snap = self._q.popleft()
+            try:
+                cb(_snap_to_dict(snap, fmt))
+            except Exception:
+                # What ctypes did when the callback ran on the reader thread
+                traceback.print_exc()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        """Deliver what is queued, then end the worker. Waits for it unless
+        called from the callback itself."""
+        with self._cv:
+            self._stop = True
+            self._cv.notify()
+            t = self._thread
+        if t is not None and t is not threading.current_thread():
+            t.join(timeout)
 
 
 # ------------------------------------------------------------------ #
@@ -737,6 +815,7 @@ class PXXXX:
 
         self._user_cb_async = cb_uclog_async
         self._user_cb_acq   = cb_acquisition_get_data
+        self._acq_delivery  = _AcqDelivery(self._acq_warn)
 
         # Create native device handle
         self._dev = self._lib.pxxxx_create()
@@ -767,9 +846,17 @@ class PXXXX:
     # ---- internal callbacks ---------------------------------------- #
 
     def _on_acq(self, c_data_ptr, _user):
-        if c_data_ptr and self._user_cb_acq:
-            d = _acq_to_dict(c_data_ptr.contents, self._acq_format)
-            self._user_cb_acq(d)
+        # The DLL's serial reader thread: copy and hand off, nothing more
+        cb = self._user_cb_acq
+        if c_data_ptr and cb:
+            self._acq_delivery.put(cb, self._acq_format,
+                                   _acq_snapshot(c_data_ptr.contents))
+
+    def _acq_warn(self, msg):
+        if self.logger:
+            self.logger.warning(msg)
+        else:
+            print(f"pxxxx: {msg}", file=sys.stderr)
 
     def _on_async(self, json_bytes, _user):
         if json_bytes and self._user_cb_async:
@@ -831,8 +918,13 @@ class PXXXX:
             if self._dev:
                 self._lib.pxxxx_close(self._dev)
                 self.connected = False
+        # After the DLL has stopped producing captures: deliver what is queued,
+        # so no callback runs once close() has returned
+        self._acq_delivery.stop()
 
     def __del__(self):
+        if hasattr(self, '_acq_delivery'):
+            self._acq_delivery.stop(timeout=0)
         if hasattr(self, '_dev') and self._dev:
             self._lib.pxxxx_destroy(self._dev)
             self._dev = None
