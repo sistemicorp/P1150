@@ -52,6 +52,13 @@ not after a result looks strange.
 `p1150_start` reports where a project has got to and what to do next; prefer it
 to answering an open question about the instrument from general knowledge.
 
+`p1150_start` also says whether this clone is behind the public repository
+(`repo_update`, checked by `p1150_mcp/repo.py`).  When it carries a
+`repo_update_notice`, tell the developer at the start of the session — a stale
+clone means a stale driver and stale instrument firmware — but never run
+`git pull` yourself: the server has the driver loaded (on Windows git cannot
+even replace `pxxxx.dll` while it runs) and only a restart picks up new code.
+
 Ask for the battery capacity once per project and record it with
 `p1150_set_battery`.  It cannot be inferred from a waveform, it is what turns
 milliamps into battery life, and it persists in `.p1150_runs/battery.json`, so

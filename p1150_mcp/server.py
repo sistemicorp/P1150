@@ -36,7 +36,7 @@ try:
 except ImportError:                                  # mcp < 2.0
     from mcp.server.fastmcp import FastMCP as _Server, Context
 
-from . import analysis, storage, config
+from . import analysis, storage, config, repo
 from .device import SESSION, SAMPLE_RATE, D0S_KEY, scan
 from .scenarios import (GUIDE, MARKER_GUIDE, INRUSH_GUIDE, BATTERY_LIFE_GUIDE,
                         STATE_SIGNAL_GUIDE, STATE_MARK_GUIDE)
@@ -542,6 +542,14 @@ def p1150_start() -> dict:
     whether a change cost battery life, marker GPIOs (p1150_marker_guide) for
     what one feature costs, and inrush (p1150_inrush_guide) for the reliability
     problem that turns up in these captures unasked.
+   
+    It also reports whether this clone of the repository is behind the
+    published one (repo_update). When repo_update_notice is present, tell the
+    developer once, at the start of the session, before anything else: the
+    driver and its embedded instrument firmware arrive only by git pull, so a
+    stale clone measures with a stale driver. Do not run git pull yourself --
+    this server has the driver loaded and is not running the new code until it
+    restarts -- and do not hold up the work if they choose to carry on.
     """
     try:
         battery = config.get()
@@ -634,6 +642,22 @@ def p1150_start() -> dict:
                    "what is actually spending the battery, then "
                    "p1150_battery_pie() for the same thing as a picture.")
         out["next_action"] = nxt
+        upd = repo.status()
+        out["repo_update"] = upd
+        if upd.get("state") == "behind":
+            n = upd.get("commits_behind")
+            out["repo_update_notice"] = (
+                f"This clone of the P1150 repository is "
+                f"{f'{n} commits' if n else 'out of date and'} behind "
+                f"{repo.UPSTREAM_URL} ({repo.UPSTREAM_BRANCH}), so the driver "
+                f"and instrument firmware may be out of date. Tell the "
+                f"developer, and let them update it: p1150_disconnect, quit "
+                f"the MCP client so this server stops (on Windows it holds "
+                f"pxxxx.dll open and git cannot replace it), then `git pull` "
+                f"-- or, for a private clone whose origin is their own repo, "
+                f"`git pull {repo.UPSTREAM_URL} {repo.UPSTREAM_BRANCH}` -- "
+                f"and `pip install -r requirements_mcp.txt` before "
+                f"restarting. Do not pull on their behalf.")
         out["state_signal"] = config.get_state_signal() or None
         out["state_marks"] = config.mark_symbols() or None
         out["state_declared_by"] = _state_mechanism()
@@ -4213,6 +4237,9 @@ def p1150_battery_pie(run_id: str = None, path: str = None,
 
 
 def main():
+    # Started before the transport so the answer, which needs one round trip
+    # to GitHub, is normally in hand by the agent's first p1150_start.
+    repo.start_check()
     mcp.run()
 
 

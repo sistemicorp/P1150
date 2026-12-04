@@ -876,7 +876,12 @@ alibration the P1150 will be ready to take measurements.  Calibration is only pe
 ### Updating This Repo
 
 The driver is a prebuilt shared library, so a `git pull` is all that is needed to pick up
-a new version of it -- there is nothing to uninstall or rebuild.  Check which version you
+a new version of it -- there is nothing to uninstall or rebuild.  If you use the MCP server,
+its `p1150_start` tool tells your agent when your clone is behind
+https://github.com/sistemicorp/P1150 -- it compares against the public repo, not `origin`,
+so a private clone is checked too.  Quit your MCP client before pulling (on Windows the
+running server holds `pxxxx.dll` open).  Set `P1150_UPDATE_CHECK=0` to turn the check off
+on a bench that must make no outbound connection.  Check which version you
 have with,
 
 ```python
