@@ -65,7 +65,7 @@ def _get_lib():
 # ------------------------------------------------------------------ #
 # ctypes structures                                                    #
 # ------------------------------------------------------------------ #
-PXXXX_MAX_SAMPLES = 125000
+PXXXX_MAX_SAMPLES = 250000   # must match pxxxx.h: sizes PxxxxAcqData
 PXXXX_PORT_STR    = 64
 
 class PxxxxAcqData(ctypes.Structure):
@@ -293,6 +293,9 @@ def _setup_lib(lib):
 
     lib.pxxxx_set_timebase.restype  = int_t
     lib.pxxxx_set_timebase.argtypes = [void_p, int_t]
+
+    lib.pxxxx_adc_sample_rate.restype  = int_t
+    lib.pxxxx_adc_sample_rate.argtypes = [void_p]
 
     lib.pxxxx_set_trigger.restype  = int_t
     lib.pxxxx_set_trigger.argtypes = [void_p, int_t, int_t, int_t, ctypes.c_float]
@@ -983,6 +986,15 @@ class PXXXX:
         }
         return True, details
 
+    # ---- adc_sample_rate ------------------------------------------- #
+
+    def adc_sample_rate(self):
+        """The device's ADC rate in samples/s, from its last ping (125000 for a
+        device that does not report one, e.g. a P1150). Never a constant: a
+        P3260 on a61 0.4+ streams 250000."""
+        with self._lock:
+            return int(self._lib.pxxxx_adc_sample_rate(self._dev))
+
     # ---- ping ------------------------------------------------------ #
 
     def ping(self):
@@ -1376,8 +1388,9 @@ class PXXXX:
 
     # ---- Pulse Capture (P3260, a61) -------------------------------- #
     #
-    # A 20 ms capture into device RAM (2500 samples at 125 kSPS, 625 before the
-    # trigger), measured on the device by a Lua script the test system uploads.
+    # A 20 ms capture into device RAM (5000 samples at 250 kSPS, 1250 before
+    # the trigger; a61 before 0.4 ran 125 kSPS: 2500 and 625), measured on the
+    # device by a Lua script the test system uploads.
     # The script is held in RAM. Upload it after every power-up, unless it was
     # written to flash with capture_script_save (a61 769eff1), which loads it
     # at boot; and upload it again whenever a result's script_crc is not the

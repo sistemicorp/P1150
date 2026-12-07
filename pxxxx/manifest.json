@@ -1,10 +1,10 @@
 {
-  "version": "0.19",
-  "commit": "ede1cae83f92150e846e7f299f4d1657ab577a59",
-  "source": "https://github.com/sistemicorp/a72-PxDLL/releases/tag/0.19",
+  "version": "0.20",
+  "commit": "6ef6d689ef1227210986e7ae917d06407cbd807e",
+  "source": "https://github.com/sistemicorp/a72-PxDLL/releases/tag/0.20",
   "built_utc": {
-    "linux-x64": "2026-12-01T00:19:50Z",
-    "windows-x64": "2026-12-01T00:35:30Z"
+    "linux-x64": "2026-12-06T21:26:50Z",
+    "windows-x64": "2026-12-06T23:04:13Z"
   },
   "signed": {
     "linux-x64": false,
@@ -63,21 +63,21 @@
     },
     {
       "file": "a61_app.logdata",
-      "sha256": "d90b8d8855666f956ee29d94038dcb3fd02d6083744b08ba9f15689bec15d825",
+      "sha256": "0b66d4ef77cc70237389d7a3d592c038a58486e173540831082f7772b6fb885e",
       "source": "a61-P3260Z",
       "what": []
     },
     {
       "file": "a61_app.signed.bin",
-      "sha256": "9029cbe535854aafde37c49c60ac4c1b3b12df6354b3ae49973533ab5e9afdb6",
+      "sha256": "fe47bff46eff73f5cca012600d120f0ea3e000762ad382bb661692e7ecf428f4",
       "source": "a61-P3260Z",
       "what": [
-        "@(#)0.4-10-g8375af3, afi, p3260@, 2026-11-30T15:09:29-05:00, AFI"
+        "@(#)0.5-0-g84a4701, afi, p3260@, 2026-12-05T10:46:02-05:00, AFI"
       ]
     },
     {
       "file": "a74_fwl.logdata",
-      "sha256": "9c5aa236f3611a964396a9a0e978a39351110174169e3d2d393c44fed6375b35",
+      "sha256": "b5ff1c958cbd37e51f0432c1c5e2dfce3eea921c934ee900a7b69a52096ecb4f",
       "source": "a61-P3260Z",
       "what": []
     }
@@ -92,10 +92,10 @@
       "toolchain": "arm-none-eabi-gcc (GNU Tools for STM32 14.3.rel1.20251027-0700) 14.3.1 20250623"
     },
     "a61-P3260Z": {
-      "commit": "8375af38d84cbe57095a29608c3d1fc55ff475cc",
-      "describe": "0.4-10-g8375af3",
+      "commit": "84a470144b1f4b474898e13286f096897473e446",
+      "describe": "0.5-0-g84a4701",
       "branch": "main",
-      "version_string": "@(#)0.4-10-g8375af3, afi, p3260@, 2026-11-30T15:09:29-05:00, AFI",
+      "version_string": "@(#)0.5-0-g84a4701, afi, p3260@, 2026-12-05T10:46:02-05:00, AFI",
       "toolchain": "arm-zephyr-eabi-gcc (Zephyr SDK 1.0.1) 14.3.0"
     }
   },
@@ -103,20 +103,20 @@
     {
       "name": "libpxxxx.so",
       "leg": "linux-x64",
-      "sha256": "9adfc3d5e6a67b11c01c116b48dc95584ba8fe27fbc66856bf925d40047fc39c",
-      "size": 2010504
+      "sha256": "98ea0dce22dee97c06fc893cec862218d08fdd08910c55db02e3af920c9aaf67",
+      "size": 2166232
     },
     {
       "name": "pxxxx.dll",
       "leg": "windows-x64",
-      "sha256": "cfc047f27381ed8c8c16e5dbff15737974dcb6e9cc7a65f9882eaaff057240b2",
-      "size": 1974760
+      "sha256": "d5aa68b3d9b5c8d70b8ecf2036267f818e05fc8036cf1cb5d5e24717f9153e44",
+      "size": 2120168
     },
     {
       "name": "PXXXX.py",
       "leg": "linux-x64",
-      "sha256": "333df409d85675c1f6b0c6701e31d9ec846e5d5868590cafaae8b19d9783ab1b",
-      "size": 65426
+      "sha256": "15f5c7c25eb1c360366cc752b23a26889bd9de57c84d7a936ee663f125983fc4",
+      "size": 66016
     },
     {
       "name": "__init__.py",
