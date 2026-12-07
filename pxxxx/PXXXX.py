@@ -1407,7 +1407,8 @@ class PXXXX:
     CAPTURE_SCRIPT_CHUNK = 127      # script bytes per upload command: the firmware takes 254 hex chars
     CAPTURE_SCRIPT_MAX   = 32768
     CAPTURE_READ_BYTES   = 640      # most sample bytes in one cmd_adc_internal_read reply
-    # numpy dtype per stream: currents float32 nA, a0 uint16 mV, d01 uint8 (D0 bit 0, D1 bit 1)
+    # numpy dtype per stream: currents float32 mA (nA before a61 0.5-1, issue #9; the same units
+    # as acquisition data now), a0 uint16 mV, d01 uint8 (D0 bit 0, D1 bit 1)
     CAPTURE_DTYPE = {"i": "<f4", "i2": "<f4", "i3": "<f4", "a0": "<u2", "d01": "u1"}
     _CAPTURE_BYTES = {"i": 4, "i2": 4, "i3": 4, "a0": 2, "d01": 1}
     _CAPTURE_RUNNING = ("filling", "armed", "triggered", "measuring")
@@ -1418,18 +1419,20 @@ class PXXXX:
             return False, None
         return ok and (allow_err or not rsp[0].get("err")), rsp
 
-    def capture_trigger(self, src: str = "none", level: int = None, edge: str = "rise"):
+    def capture_trigger(self, src: str = "none", level: float = None, edge: str = "rise"):
         """Set the trigger for the next captures (it persists, in RAM, until power-off).
 
         :param src: "none", "i", "i2", "i3", "a0", "d0" or "d1"
-        :param level: an integer, uA for i/i2/i3 and mV for a0; not used for d0/d1
+        :param level: mA for i/i2/i3 and mV for a0, a float; not used for d0/d1.
+                      a61 before 0.5-1 (issue #9) took an integer in uA, and
+                      would read this mA value as uA
         :param edge: "rise" or "fall"
         """
         kw = {"src": src}
         if src != "none":
             kw["edge"] = edge
             if level is not None:
-                kw["level"] = int(level)
+                kw["level"] = float(level)
         return self._capture_cmd("cmd_adc_internal_trigger", **kw)
 
     def capture_start(self, to_ms: int = None):
@@ -1488,7 +1491,7 @@ class PXXXX:
     def capture_read_stream(self, src: str, n: int = None):
         """Read stream src of the last capture and decode it.
 
-        :param src: "i", "i2", "i3" (float32, nA), "a0" (uint16, mV) or "d01"
+        :param src: "i", "i2", "i3" (float32, mA), "a0" (uint16, mV) or "d01"
                     (uint8, D0 bit 0, D1 bit 1)
         :param n: samples to read; default the capture's own count
         :return: (True, [{"f", "s", "src", "off": 0, "n", "data": numpy array}]),
