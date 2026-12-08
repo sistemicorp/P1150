@@ -1,10 +1,10 @@
 {
-  "version": "0.21",
-  "commit": "3427b6d6b0f94e3c65bce6b5437fb69b68fcfe36",
-  "source": "https://github.com/sistemicorp/a72-PxDLL/releases/tag/0.21",
+  "version": "0.22",
+  "commit": "4007ee90d40d4a01e30f19dcdea60dd87aefbec4",
+  "source": "https://github.com/sistemicorp/a72-PxDLL/releases/tag/0.22",
   "built_utc": {
-    "linux-x64": "2026-12-07T02:57:20Z",
-    "windows-x64": "2026-12-07T03:03:44Z"
+    "linux-x64": "2026-12-08T23:25:12Z",
+    "windows-x64": "2026-12-08T23:33:23Z"
   },
   "signed": {
     "linux-x64": false,
@@ -63,16 +63,16 @@
     },
     {
       "file": "a61_app.logdata",
-      "sha256": "63433c4c72ba4533ccbc657af22cdaccd3aca0a2a15eb67dfb759ffeed397f4d",
+      "sha256": "31b8701b134e69f5c5a6022ef77744cc77d7015cdd478ef13bf720b29c3e5e73",
       "source": "a61-P3260Z",
       "what": []
     },
     {
       "file": "a61_app.signed.bin",
-      "sha256": "a5e126dfbeb2a428bacce63b521f3c629fdeda4eba8ecd44145e7e121ed078e2",
+      "sha256": "1cf9b7555371f743e1c80ddfdbdbab716e406cec9aaac766c165c197b8ad925d",
       "source": "a61-P3260Z",
       "what": [
-        "@(#)0.5-1-g7b3b38f, afi, p3260@, 2026-12-06T20:15:02-05:00, AFI"
+        "@(#)0.6-0-g3288fe9, afi, p3260@, 2026-12-08T13:15:25-05:00, AFI"
       ]
     },
     {
@@ -92,10 +92,10 @@
       "toolchain": "arm-none-eabi-gcc (GNU Tools for STM32 14.3.rel1.20251027-0700) 14.3.1 20250623"
     },
     "a61-P3260Z": {
-      "commit": "7b3b38f76987f8fdab45f12ce95f1d287d918f29",
-      "describe": "0.5-1-g7b3b38f",
+      "commit": "3288fe94ba6f1bc082f085d4e8b9ce4321248a9e",
+      "describe": "0.6-0-g3288fe9",
       "branch": "main",
-      "version_string": "@(#)0.5-1-g7b3b38f, afi, p3260@, 2026-12-06T20:15:02-05:00, AFI",
+      "version_string": "@(#)0.6-0-g3288fe9, afi, p3260@, 2026-12-08T13:15:25-05:00, AFI",
       "toolchain": "arm-zephyr-eabi-gcc (Zephyr SDK 1.0.1) 14.3.0"
     }
   },
@@ -103,14 +103,14 @@
     {
       "name": "libpxxxx.so",
       "leg": "linux-x64",
-      "sha256": "7fdee4a036e41a7912925869722c900f9f805fccf0867cbd81ccf1db01637aec",
-      "size": 2166232
+      "sha256": "0f0311c32fff274c840c12875d57753f9115a82db27f9e9735fb2b12b0d0a717",
+      "size": 2170328
     },
     {
       "name": "pxxxx.dll",
       "leg": "windows-x64",
-      "sha256": "5c9af7919c11c0c624f720f7e23f767ea74de15420eed214923848ed9b52d6b9",
-      "size": 2120160
+      "sha256": "5580ff1c7412fc708cba0273955b1882212b424a4a24c1b88484087014c795cf",
+      "size": 2123752
     },
     {
       "name": "PXXXX.py",
