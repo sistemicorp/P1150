@@ -1,10 +1,10 @@
 {
-  "version": "0.22",
-  "commit": "4007ee90d40d4a01e30f19dcdea60dd87aefbec4",
-  "source": "https://github.com/sistemicorp/a72-PxDLL/releases/tag/0.22",
+  "version": "0.23",
+  "commit": "1682fd2c7a7b0c650851cdbce1c333441592ef8a",
+  "source": "https://github.com/sistemicorp/a72-PxDLL/releases/tag/0.23",
   "built_utc": {
-    "linux-x64": "2026-12-08T23:25:12Z",
-    "windows-x64": "2026-12-08T23:33:23Z"
+    "linux-x64": "2026-12-10T01:40:32Z",
+    "windows-x64": "2026-12-10T01:47:55Z"
   },
   "signed": {
     "linux-x64": false,
@@ -103,14 +103,14 @@
     {
       "name": "libpxxxx.so",
       "leg": "linux-x64",
-      "sha256": "0f0311c32fff274c840c12875d57753f9115a82db27f9e9735fb2b12b0d0a717",
+      "sha256": "b15c6222d9a165047ebe0be33890c8820da93897fb4cde7d8e172fe0c515172e",
       "size": 2170328
     },
     {
       "name": "pxxxx.dll",
       "leg": "windows-x64",
-      "sha256": "5580ff1c7412fc708cba0273955b1882212b424a4a24c1b88484087014c795cf",
-      "size": 2123752
+      "sha256": "7942e5b71be5f9c389b3157513dc22c771d28267470c2c112955f566eae89f84",
+      "size": 2123744
     },
     {
       "name": "PXXXX.py",
