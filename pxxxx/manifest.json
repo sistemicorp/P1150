@@ -4,13 +4,16 @@
   "source": "https://github.com/sistemicorp/a72-PxDLL/releases/tag/0.23",
   "built_utc": {
     "linux-x64": "2026-12-10T01:40:32Z",
-    "windows-x64": "2026-12-10T01:47:55Z"
+    "windows-x64": "2026-12-10T01:47:55Z",
+    "macos": "2026-12-10T01:42:14Z"
   },
   "signed": {
     "linux-x64": false,
-    "windows-x64": true
+    "windows-x64": true,
+    "macos": true
   },
   "glibc_baseline": "2.31",
+  "macos_min": "11.0",
   "firmware": [
     {
       "file": "a4311_app.logdata",
@@ -111,6 +114,12 @@
       "leg": "windows-x64",
       "sha256": "7942e5b71be5f9c389b3157513dc22c771d28267470c2c112955f566eae89f84",
       "size": 2123744
+    },
+    {
+      "name": "libpxxxx.dylib",
+      "leg": "macos",
+      "sha256": "2fd471c2c70feb13ff2b08e2c4ea61aa2b1d6e954b75750755d3c25aa099d47c",
+      "size": 4390800
     },
     {
       "name": "PXXXX.py",

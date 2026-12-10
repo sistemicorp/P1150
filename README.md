@@ -38,7 +38,7 @@ Activate it:
 .venv\Scripts\activate
 ```
 
-**Linux**
+**Linux / macOS**
 ```commandline
 source .venv/bin/activate
 ```
@@ -58,7 +58,7 @@ need it.
 `pxxxx/manifest.json` records the rest of it -- the exact build, and the instrument
 firmware images embedded in it.  So "which driver am I running?" is a file to read, and
 worth quoting in a bug report.  Maintainers: `tools/sync_from_a72.sh` is what updates
-them, and it moves the Linux and Windows drivers together on purpose.
+them, and it moves the Linux, Windows and macOS drivers together on purpose.
 
 ## Run "hello, P1150"
 

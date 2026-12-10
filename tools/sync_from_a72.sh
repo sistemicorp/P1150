@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Sync the pxxxx driver into pxxxx/ from an a72-PxDLL release -- both platforms,
-# one version, in one step.
+# Sync the pxxxx driver into pxxxx/ from an a72-PxDLL release -- all three
+# platforms (Linux, Windows, macOS), one version, in one step.
 #
 # WHY THE BINARIES STAY IN GIT HERE, unlike a53-P1150DLL and a73-PxxxxWASMGUI.
 # This repository is PUBLIC and customer-facing: its README tells customers to
@@ -14,7 +14,7 @@
 # at a72 0.1-40 and pxxxx/pxxxx.dll at 0.1-41, in the same directory, ~20
 # commits behind, and PXXXX.py differed from a72's by 7 lines. A P1150 user on
 # Linux and one on Windows were running different drivers. So this script pulls
-# BOTH legs from ONE release, refuses to write anything unless they agree, and
+# EVERY leg from ONE release, refuses to write anything unless they agree, and
 # leaves the result staged as a single commit. Mismatch becomes impossible
 # rather than merely noticeable.
 #
@@ -26,7 +26,9 @@
 # the signing box checks out with CRLF, so the windows-x64 leg ships CRLF and
 # linux-x64 ships LF. Taking a text file from whichever leg was read last would
 # flip 1067 lines of PXXXX.py back and forth on alternate syncs. Text comes from
-# linux-x64; only pxxxx.dll comes from windows-x64. The check below still
+# linux-x64; only pxxxx.dll comes from windows-x64 and only libpxxxx.dylib from
+# macos. (The macos leg is built on a Mac and ships LF, like linux-x64; it was
+# added to a72 releases at 0.23, so this script cannot sync anything older.) The check below still
 # compares them after normalising line endings, so a *real* divergence -- two
 # legs built from different source -- fails loudly instead of hiding behind the
 # difference that is always there.
@@ -52,6 +54,7 @@ PIN_FILE="$ROOT/PXXXX_VERSION"
 INSTALL=(
   "libpxxxx.so:linux-x64"
   "pxxxx.dll:windows-x64"
+  "libpxxxx.dylib:macos"
   "PXXXX.py:linux-x64"
   "__init__.py:linux-x64"
 )
@@ -119,15 +122,18 @@ case "$code" in
     die "could not reach $REPO for tag '$WANT' (HTTP $code)." ;;
 esac
 
-LEGS=(linux-x64 windows-x64)
+LEGS=(linux-x64 windows-x64 macos)
 declare -A ARCHIVE=( [linux-x64]="pxxxx-$WANT-linux-x64.tar.gz"
-                     [windows-x64]="pxxxx-$WANT-windows-x64.zip" )
+                     [windows-x64]="pxxxx-$WANT-windows-x64.zip"
+                     [macos]="pxxxx-$WANT-macos.tar.gz" )
 
 python3 - "$TMP/release.json" "${ARCHIVE[linux-x64]}" "${ARCHIVE[windows-x64]}" \
+    "${ARCHIVE[macos]}" \
     > "$TMP/assets.sh" <<'PY'
 import json, sys, shlex
 rel = json.load(open(sys.argv[1]))
-want = {sys.argv[2]: 'LINUX', sys.argv[3]: 'WINDOWS', 'SHA256SUMS': 'SUMS'}
+want = {sys.argv[2]: 'LINUX', sys.argv[3]: 'WINDOWS', sys.argv[4]: 'MACOS',
+        'SHA256SUMS': 'SUMS'}
 found = {v: a for a in rel.get('assets', []) for k, v in want.items() if a['name'] == k}
 missing = [k for k, v in want.items() if v not in found]
 if missing:
@@ -156,6 +162,7 @@ get_asset() {  # get_asset <url> <out> <expected-size> <name>
 get_asset "$SUMS_URL" "$TMP/SHA256SUMS" "$SUMS_SIZE" 'SHA256SUMS'
 get_asset "$LINUX_URL"   "$TMP/${ARCHIVE[linux-x64]}"   "$LINUX_SIZE"   "${ARCHIVE[linux-x64]}"
 get_asset "$WINDOWS_URL" "$TMP/${ARCHIVE[windows-x64]}" "$WINDOWS_SIZE" "${ARCHIVE[windows-x64]}"
+get_asset "$MACOS_URL"   "$TMP/${ARCHIVE[macos]}"       "$MACOS_SIZE"   "${ARCHIVE[macos]}"
 
 for leg in "${LEGS[@]}"; do
   a="${ARCHIVE[$leg]}"
@@ -164,11 +171,12 @@ for leg in "${LEGS[@]}"; do
   ( cd "$TMP" && printf '%s\n' "$line" | sha256sum --check --status - ) \
     || die "$a does not match its sha256 in the release's SHA256SUMS"
 done
-echo "   sha256 ok (both legs)"
+echo "   sha256 ok (all legs)"
 
-mkdir -p "$TMP/linux-x64" "$TMP/windows-x64"
+mkdir -p "$TMP/linux-x64" "$TMP/windows-x64" "$TMP/macos"
 tar -xzf "$TMP/${ARCHIVE[linux-x64]}"   -C "$TMP/linux-x64"
 unzip -q "$TMP/${ARCHIVE[windows-x64]}" -d "$TMP/windows-x64"
+tar -xzf "$TMP/${ARCHIVE[macos]}"       -C "$TMP/macos"
 
 # ---- the checks that make a mismatched pxxxx/ impossible --------------
 python3 - "$TMP" "$WANT" "$DEST" "${INSTALL[@]}" -- "${SHARED[@]}" <<'PY'
@@ -179,7 +187,7 @@ rest = sys.argv[4:]
 sep = rest.index('--')
 install = [x.split(':', 1) for x in rest[:sep]]
 shared = rest[sep + 1:]
-legs = ['linux-x64', 'windows-x64']
+legs = ['linux-x64', 'windows-x64', 'macos']
 
 def sha(p):
     return hashlib.sha256(open(p, 'rb').read()).hexdigest()
@@ -203,7 +211,7 @@ if len(set(commits.values())) != 1:
     sys.exit("the legs were built from different commits: "
              + ', '.join("%s=%s" % (l, (c or '?')[:9]) for l, c in commits.items()))
 
-# ONE firmware set, so the .so and the .dll flash the same images.
+# ONE firmware set, so the .so, the .dll and the .dylib flash the same images.
 fw = {leg: sorted((f['file'], f['sha256']) for f in man[leg].get('firmware', []))
       for leg in legs}
 if len({repr(v) for v in fw.values()}) != 1:
@@ -255,6 +263,7 @@ json.dump({
     'built_utc': {leg: man[leg].get('built_utc') for leg in legs},
     'signed': {leg: man[leg].get('signed') for leg in legs},
     'glibc_baseline': man['linux-x64'].get('glibc_baseline'),
+    'macos_min': man['macos'].get('macos_min'),
     'firmware': ref.get('firmware', []),
     'firmware_sources': ref.get('firmware_sources', {}),
     'assets': installed,
